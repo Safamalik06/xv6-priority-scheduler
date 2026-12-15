@@ -1,51 +1,86 @@
-NOTE: we have stopped maintaining the x86 version of xv6, and switched
-our efforts to the RISC-V version
-(https://github.com/mit-pdos/xv6-riscv.git)
+# xv6 Priority Scheduler
 
-xv6 is a re-implementation of Dennis Ritchie's and Ken Thompson's Unix
-Version 6 (v6).  xv6 loosely follows the structure and style of v6,
-but is implemented for a modern x86-based multiprocessor using ANSI C.
+## Overview
 
-ACKNOWLEDGMENTS
+This project implements a priority-based CPU scheduling algorithm in the xv6 operating system (xv6-public). The original scheduler is modified to select runnable processes according to their priority.
 
-xv6 is inspired by John Lions's Commentary on UNIX 6th Edition (Peer
-to Peer Communications; ISBN: 1-57398-013-7; 1st edition (June 14,
-2000)). See also https://pdos.csail.mit.edu/6.828/, which
-provides pointers to on-line resources for v6.
+Processes with higher priority are selected before processes with lower priority. Processes with equal priority receive an opportunity to execute through a rotating selection mechanism.
 
-xv6 borrows code from the following sources:
-    JOS (asm.h, elf.h, mmu.h, bootasm.S, ide.c, console.c, and others)
-    Plan 9 (entryother.S, mp.h, mp.c, lapic.c)
-    FreeBSD (ioapic.c)
-    NetBSD (console.c)
+## Features
 
-The following people have made contributions: Russ Cox (context switching,
-locking), Cliff Frey (MP), Xiao Yu (MP), Nickolai Zeldovich, and Austin
-Clements.
+- Added a priority field to the process structure.
+- Default process priority is **5**.
+- Supported priority range: **1–10**.
+- Higher numerical values represent higher priority.
+- Added `setpriority()` to change the current process's priority.
+- Added `getpriority()` to retrieve the current process's priority.
+- Child processes inherit their parent's priority.
+- Timer-based preemption using xv6's existing timer interrupt and `yield()` mechanism.
+- Rotating selection among runnable processes with equal priority.
 
-We are also grateful for the bug reports and patches contributed by Silas
-Boyd-Wickizer, Anton Burtsev, Cody Cutler, Mike CAT, Tej Chajed, eyalz800,
-Nelson Elhage, Saar Ettinger, Alice Ferrazzi, Nathaniel Filardo, Peter
-Froehlich, Yakir Goaron,Shivam Handa, Bryan Henry, Jim Huang, Alexander
-Kapshuk, Anders Kaseorg, kehao95, Wolfgang Keller, Eddie Kohler, Austin
-Liew, Imbar Marinescu, Yandong Mao, Matan Shabtay, Hitoshi Mitake, Carmi
-Merimovich, Mark Morrissey, mtasm, Joel Nider, Greg Price, Ayan Shafqat,
-Eldar Sehayek, Yongming Shen, Cam Tenny, tyfkda, Rafael Ubal, Warren
-Toomey, Stephen Tu, Pablo Ventura, Xi Wang, Keiichi Watanabe, Nicolas
-Wolovick, wxdao, Grant Wu, Jindong Zhang, Icenowy Zheng, and Zou Chang Wei.
+## System Calls
 
-The code in the files that constitute xv6 is
-Copyright 2006-2018 Frans Kaashoek, Robert Morris, and Russ Cox.
+| System call | Description |
+|---|---|
+| `setpriority(int priority)` | Changes the current process's priority. Returns `-1` for an invalid value. |
+| `getpriority()` | Returns the current process's priority. |
 
-ERROR REPORTS
+## Modified Files
 
-We don't process error reports (see note on top of this file).
+| File | Modification |
+|---|---|
+| `proc.h` | Added the priority field to `struct proc`. |
+| `proc.c` | Added default priority, inheritance, priority scheduler, and priority functions. |
+| `defs.h` | Added kernel function declarations. |
+| `syscall.h` | Added system call numbers. |
+| `syscall.c` | Registered the new system calls. |
+| `sysproc.c` | Added system call handlers. |
+| `user.h` | Added user-level declarations. |
+| `usys.S` | Added system call entry points. |
+| `Makefile` | Included the new test programs. |
 
-BUILDING AND RUNNING XV6
+## Test Programs
 
-To build xv6 on an x86 ELF machine (like Linux or FreeBSD), run
-"make". On non-x86 or non-ELF machines (like OS X, even on x86), you
-will need to install a cross-compiler gcc suite capable of producing
-x86 ELF binaries (see https://pdos.csail.mit.edu/6.828/).
-Then run "make TOOLPREFIX=i386-jos-elf-". Now install the QEMU PC
-simulator and run "make qemu".
+Four test programs are included:
+
+1. **prioritytest.c** – Checks default priority, changing priority, retrieving priority, and rejection of invalid values.
+2. **schedtest.c** – Checks execution of two processes with equal priorities.
+3. **priorityordertest.c** – Checks completion order of processes with different priorities.
+4. **preemptiontest.c** – Checks timer-based preemption when a higher-priority process becomes runnable.
+
+## Build and Run
+
+This project uses xv6-public, GCC, Make, and QEMU.
+
+Build and run the system from the project directory in Ubuntu:
+
+```bash
+make qemu-nox CPUS=1
+```
+
+Run the following commands inside the xv6 shell:
+
+```bash
+prioritytest
+schedtest
+priorityordertest
+preemptiontest
+```
+
+To exit QEMU, press `Ctrl+A`, then `X`.
+
+## Implementation Notes and Limitations
+
+- The project was tested using a single CPU (`CPUS=1`).
+- The current process can change its own priority.
+- Priority validation is implemented for values outside the range 1–10.
+- The scheduler uses the existing timer interrupt mechanism for preemption.
+- Test results demonstrate process execution and completion order; they are qualitative observations rather than formal CPU-share benchmarks.
+
+## Repository
+
+GitHub: https://github.com/Safamalik06/xv6-priority-scheduler
+
+## Acknowledgment
+
+This project is based on the MIT xv6-public teaching operating system. The scheduler modifications and test programs were developed for an Operating Systems course project.
