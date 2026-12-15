@@ -88,7 +88,7 @@ allocproc(void)
 found:
   p->state = EMBRYO;
   p->pid = nextpid++;
-
+  p->priority = 5;
   release(&ptable.lock);
 
   // Allocate kernel stack.
@@ -197,6 +197,7 @@ fork(void)
     return -1;
   }
   np->sz = curproc->sz;
+  np->priority = curproc->priority;
   np->parent = curproc;
   *np->tf = *curproc->tf;
 
@@ -319,42 +320,40 @@ wait(void)
 //  - swtch to start running that process
 //  - eventually that process transfers control
 //      via swtch back to the scheduler.
+
 void
 scheduler(void)
 {
   struct proc *p;
+  struct proc *highest;
   struct cpu *c = mycpu();
+  int i;
+  static int last = -1;
   c->proc = 0;
-  
   for(;;){
-    // Enable interrupts on this processor.
     sti();
-
-    // Loop over process table looking for process to run.
     acquire(&ptable.lock);
-    for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+    highest = 0;
+    for(i = 1; i <= NPROC; i++){
+      p = &ptable.proc[(last + i) % NPROC];
       if(p->state != RUNNABLE)
         continue;
-
-      // Switch to chosen process.  It is the process's job
-      // to release ptable.lock and then reacquire it
-      // before jumping back to us.
+      if(highest == 0 || p->priority > highest->priority)
+        highest = p;
+    }
+    if(highest != 0){
+      p = highest;
+      last = p - ptable.proc;
       c->proc = p;
       switchuvm(p);
       p->state = RUNNING;
-
       swtch(&(c->scheduler), p->context);
       switchkvm();
-
-      // Process is done running for now.
-      // It should have changed its p->state before coming back.
       c->proc = 0;
     }
     release(&ptable.lock);
-
   }
 }
-
 // Enter scheduler.  Must hold only ptable.lock
 // and have changed proc->state. Saves and restores
 // intena because intena is a property of this
@@ -494,6 +493,29 @@ kill(int pid)
   }
   release(&ptable.lock);
   return -1;
+}
+
+// Set the priority of the current process.
+int
+setpriority(int priority)
+{
+  if(priority < 1 || priority > 10)
+    return -1;
+  acquire(&ptable.lock);
+  myproc()->priority = priority;
+  release(&ptable.lock);
+  return 0;
+}
+// Get the priority of the current process.
+int
+getpriority(void)
+{
+  int priority;
+  acquire(&ptable.lock);
+  priority = myproc()->priority;
+  release(&ptable.lock);
+
+  return priority;
 }
 
 //PAGEBREAK: 36

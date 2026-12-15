@@ -108,6 +108,8 @@ void            exit(void);
 int             fork(void);
 int             growproc(int);
 int             kill(int);
+int             setpriority(int);
+int             getpriority(void);
 struct cpu*     mycpu(void);
 struct proc*    myproc();
 void            pinit(void);
